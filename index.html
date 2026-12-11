@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Fôlego Final — Centro Hospitalar & Laboratório VR</title>
+    <link rel="icon" type="image/png" href="./images/logo-vr.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/lab.css">
+    <style>
+        #btn-drop, #btn-action-item {
+            position: relative;
+            z-index: 9999 !important;
+            pointer-events: auto !important;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #btn-action-item {
+            background: linear-gradient(135deg, #0284c7, #0ea5e9);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            font-weight: 600;
+        }
+        #btn-action-item:active, #btn-action-item.active-hold {
+            background: linear-gradient(135deg, #0369a1, #0284c7);
+            transform: scale(0.97);
+        }
+        .bottom-nav {
+            padding-right: 110px !important;
+        }
+        body.is-vr-presenting .hud-container,
+        body.is-vr-presenting #robot-dialog,
+        body.is-vr-presenting #robot-minimize,
+        body.is-vr-presenting #crosshair {
+            display: none !important;
+        }
+
+        /* Avatar limpo e centralizado do Assistente Pneumologista */
+        .robot-avatar {
+            width: 58px !important;
+            height: 58px !important;
+            min-width: 58px !important;
+            border-radius: 50% !important;
+            background: linear-gradient(145deg, #0ea5e9, #0369a1) !important;
+            border: 2.5px solid #38bdf8 !important;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+            padding: 0 !important;
+        }
+        .robot-avatar svg {
+            width: 40px;
+            height: 40px;
+            display: block;
+        }
+
+        /* Botão flutuante minimizado limpo (sem ícone rosa gigante) */
+        #robot-minimize {
+            position: fixed !important;
+            right: 24px !important;
+            bottom: 96px !important;
+            width: 56px !important;
+            height: 56px !important;
+            border-radius: 50% !important;
+            background: linear-gradient(145deg, #0f172a, #1e293b) !important;
+            border: 2.5px solid #38bdf8 !important;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35) !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 0 !important;
+            cursor: pointer !important;
+            z-index: 9998 !important;
+            transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        #robot-minimize:hover {
+            transform: scale(1.07);
+            box-shadow: 0 10px 28px rgba(14, 165, 233, 0.45) !important;
+        }
+        #robot-minimize svg {
+            width: 34px !important;
+            height: 34px !important;
+            display: block !important;
+        }
+        #robot-minimize .notif-dot {
+            position: absolute !important;
+            top: -2px !important;
+            right: -2px !important;
+            width: 14px !important;
+            height: 14px !important;
+            border-radius: 50% !important;
+            background: #10b981 !important;
+            border: 2px solid #ffffff !important;
+        }
+    </style>
+    
+    <!-- Bibliotecas Base A-Frame & WebXR -->
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="./js/lab.js?v=3"></script>
+</head>
+<body>
+    <!-- ECRÃ DE CARREGAMENTO -->
+    <div id="loading-screen">
+        <div class="loading-box">
+            <div class="lab-kicker">FÔLEGO FINAL</div>
+            <div class="loading-title">Centro de Pneumologia & Pesquisa</div>
+            <p class="loading-sub">Laboratório Hospitalar Contemporâneo · Meta Quest 3 & PC</p>
+            <div class="progress-bar-bg"><div id="progress-fill" class="progress-bar-fill"></div></div>
+            <p id="loading-status" class="loading-status" aria-live="polite">Preparando o ambiente hospitalar…</p>
+        </div>
+    </div>
+
+    <div id="crosshair" class="crosshair"></div>
+
+    <!-- HUD SUPERIOR E SELETOR DE MODO (VR / PC) -->
+    <div class="hud-container">
+        <div class="top-nav glass">
+            <div class="top-title">UNIDADE DE PNEUMOLOGIA · DIAGNÓSTICO RESPIRATÓRIO</div>
+            <div id="system-status" class="status-pill">LAB NOMINAL</div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="instruction-badge glass">
+                <span><b>Modo PC:</b> Clique Esq. (Pegar) · Setas (Girar 360°) · Espaço ou Botão Azul (Inflar / Vapor) · Tecla E (Devolver)</span>
+                <span><b>Meta Quest 3:</b> Mirar + Gatilho/Grip (Pegar e Manter na Mão) · Segurar Botão Azul (Inflar / Vapor) · Joystick Dir. (Girar 360°) · Apertar Gatilho/Grip ou B/Y (Devolver)</span>
+            </div>
+            
+            <div class="mode-selector-bar">
+                <button id="btn-enter-vr" class="btn-mode btn-vr" type="button" onclick="enterVRMode()">
+                    🥽 Entrar no VR (Meta Quest 3)
+                </button>
+                <button id="btn-enter-pc" class="btn-mode btn-pc" type="button" onclick="exitVRMode()">
+                    🖥️ Modo PC / Tela
+                </button>
+                <button id="btn-action-item"
+                        class="btn-action hidden"
+                        type="button"
+                        onmousedown="event.stopPropagation(); setHoldAction(true)"
+                        onmouseup="event.stopPropagation(); setHoldAction(false)"
+                        onmouseleave="setHoldAction(false)"
+                        ontouchstart="event.stopPropagation(); event.preventDefault(); setHoldAction(true)"
+                        ontouchend="event.stopPropagation(); setHoldAction(false)">
+                    🫁 Respirar / Soltar Fumaça
+                </button>
+                <button id="btn-drop" class="btn-action hidden" type="button" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); dropHeld()">Devolver Amostra (E)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DIÁLOGO DO PROFESSOR (AVATAR VETORIAL LIMPO) -->
+    <div id="robot-dialog" class="hidden-dialog">
+        <div class="robot-avatar" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <line x1="32" y1="6" x2="32" y2="14" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="32" cy="5" r="3.5" fill="#34d399"/>
+                <rect x="12" y="14" width="40" height="32" rx="14" fill="#f8fafc" stroke="#bae6fd" stroke-width="2"/>
+                <rect x="17" y="21" width="30" height="18" rx="9" fill="#0f172a"/>
+                <circle cx="25" cy="30" r="3" fill="#38bdf8"/>
+                <circle cx="39" cy="30" r="3" fill="#38bdf8"/>
+                <path d="M28 34.5C29.5 36.2 34.5 36.2 36 34.5" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/>
+                <rect x="8" y="25" width="4" height="10" rx="2" fill="#38bdf8"/>
+                <rect x="52" y="25" width="4" height="10" rx="2" fill="#38bdf8"/>
+                <path d="M20 54C20 49.5 25.4 47 32 47C38.6 47 44 49.5 44 54" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="robot-bubble glass">
+            <div class="robot-name">Prof. Silva — Pneumologista Chefe</div>
+            <div class="robot-text" id="robot-text">
+                <div class="typing-dots"><span></span><span></span><span></span></div>
+            </div>
+            <div class="robot-actions" id="robot-actions"></div>
+        </div>
+    </div>
+
+    <button id="robot-minimize" type="button" aria-label="Abrir orientações do Prof. Silva" title="Abrir orientações do Prof. Silva" onclick="RobotTutor.restore()">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="32" y1="6" x2="32" y2="14" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="32" cy="5" r="3.5" fill="#34d399"/>
+            <rect x="12" y="14" width="40" height="32" rx="14" fill="#f8fafc"/>
+            <rect x="17" y="21" width="30" height="18" rx="9" fill="#0f172a"/>
+            <circle cx="25" cy="30" r="3" fill="#38bdf8"/>
+            <circle cx="39" cy="30" r="3" fill="#38bdf8"/>
+            <path d="M28 34.5C29.5 36.2 34.5 36.2 36 34.5" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="notif-dot"></span>
+    </button>
+
+    <!-- CENA A-FRAME -->
+    <a-scene
+        id="main-scene"
+        renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
+        background="color: #f4f6f8"
+        fog="type: exponential; color: #f4f6f8; density: 0.008"
+        vr-mode-ui="enabled: true"
+        webxr="optionalFeatures: local-floor"
+        loading-screen="enabled: false"
+    >
+        <a-assets timeout="60000">
+            <a-asset-item id="asset-pulmao" src="./assets/pulmao-saudavel-vr.glb"></a-asset-item>
+            <a-asset-item id="asset-pulmao-danificado" src="./assets/pulmao-danificado-vr.glb"></a-asset-item>
+            <a-asset-item id="asset-vape" src="./assets/vape-pod.glb"></a-asset-item>
+            <a-asset-item id="movel-mesa" src="./assets/mesa.glb"></a-asset-item>
+            <a-asset-item id="asset-ar-condicionado" src="./assets/ar.glb"></a-asset-item>
+            <a-asset-item id="asset-bancada" src="./assets/balcao_quina.glb"></a-asset-item>
+            <a-asset-item id="asset-bancada2" src="./assets/balcao_2.glb"></a-asset-item>
+            <a-asset-item id="asset-porta" src="./assets/porta.glb"></a-asset-item>
+            <a-asset-item id="asset-lupa" src="./assets/lupa.glb"></a-asset-item>
+            <a-asset-item id="asset-doutor" src="./assets/doutor.glb"></a-asset-item>
+            <a-asset-item id="asset-prancheta" src="./assets/prancheta.glb"></a-asset-item>
+            <a-asset-item id="asset-piso" src="./assets/piso.glb"></a-asset-item>
+            <a-asset-item id="asset-persiana" src="./assets/persiana.glb"></a-asset-item>
+            <a-asset-item id="asset-janela" src="./assets/janela.glb"></a-asset-item>
+            <a-asset-item id="asset-plantas" src="./assets/plantas.glb"></a-asset-item>
+            <a-asset-item id="asset-esqueleto" src="./assets/esqueleto-vr.glb"></a-asset-item>
+            <a-asset-item id="asset-armario" src="./assets/armario.glb"></a-asset-item>
+            <a-asset-item id="asset-dna" src="./assets/dna.glb"></a-asset-item>
+            <a-asset-item id="asset-decoracao1" src="./assets/decoracao1-vr.glb"></a-asset-item>
+            <a-asset-item id="asset-bequer" src="./assets/bequer.glb"></a-asset-item>
+        </a-assets>
+
+        <!-- RIG DO JOGADOR (CONTROLES COMPLETOS META QUEST 3) -->
+        <a-entity id="rig" lab-kinematic-guard quest3-controller-manager position="0 0 0">
+            <a-camera id="main-camera" look-controls="enabled: true" wasd-controls="enabled: true">
+                <!-- Cursor de Mouse para PC -->
+                <a-entity id="pc-mouse-cursor"
+                          cursor="rayOrigin: mouse"
+                          raycaster="objects: .interactable, .grab-hitbox"
+                          position="0 0 -1"
+                          visible="false">
+                </a-entity>
+
+                <!-- BOLINHA BRANCA CENTRAL QUE GUIA O JOGADOR NO META QUEST 3 -->
+                <a-entity id="vr-gaze-cursor"
+                          cursor="fuse: false"
+                          raycaster="objects: .interactable, .grab-hitbox, [vr-ok-button], [vr-action-button], [vr-return-button]; far: 8"
+                          position="0 0 -0.75"
+                          visible="false">
+                    <a-circle id="vr-reticle-dot" radius="0.0052" material="color: #ffffff; shader: flat; opacity: 1; depthTest: false; depthWrite: false"></a-circle>
+                    <a-ring id="vr-reticle-ring" radius-inner="0.0095" radius-outer="0.0135" material="color: #ffffff; shader: flat; opacity: 0.9; depthTest: false; depthWrite: false"></a-ring>
+                </a-entity>
+
+                <!-- 1. TELA INICIAL DE CONTROLES NO VR (100% OPACA) -->
+                <a-entity id="vr-welcome-modal" position="0 0 -0.95" visible="false">
+                    <a-plane id="vr-modal-canvas-plane"
+                             class="interactable"
+                             vr-ok-button
+                             width="1.08"
+                             height="0.72"
+                             material="shader: flat; transparent: false; depthTest: false; depthWrite: false">
+                    </a-plane>
+
+                    <a-entity id="vr-btn-ok"
+                              class="interactable"
+                              vr-ok-button
+                              position="0 -0.255 0.014">
+                        <a-plane id="vr-btn-ok-plane"
+                                 width="0.50"
+                                 height="0.10"
+                                 material="shader: flat; transparent: false; depthTest: false; depthWrite: false">
+                        </a-plane>
+                    </a-entity>
+                </a-entity>
+
+                <!-- 2. HUD INFERIOR VR: INSTRUÇÕES MAIORES NO CANTO INFERIOR DIREITO -->
+                <a-entity id="vr-bottom-hud-group" position="0.46 -0.52 -1.05" rotation="-14 -14 0" visible="false">
+                    <!-- Botões Azuis Interativos -->
+                    <a-entity id="vr-floating-actions" position="0.14 0.165 0.006" visible="false">
+                        <a-entity id="vr-btn-action"
+                                  class="interactable"
+                                  vr-action-button
+                                  position="0 0.042 0">
+                            <a-plane id="vr-btn-action-plane"
+                                     width="0.48"
+                                     height="0.068"
+                                     material="shader: flat; transparent: true; opacity: 0.98; depthTest: false; depthWrite: false">
+                            </a-plane>
+                        </a-entity>
+
+                        <a-entity id="vr-btn-return"
+                                  class="interactable"
+                                  vr-return-button
+                                  position="0 -0.042 0">
+                            <a-plane id="vr-btn-return-plane"
+                                     width="0.48"
+                                     height="0.068"
+                                     material="shader: flat; transparent: true; opacity: 0.98; depthTest: false; depthWrite: false">
+                            </a-plane>
+                        </a-entity>
+                    </a-entity>
+
+                    <!-- Painel de Instruções Maior no canto inferior direito -->
+                    <a-plane id="vr-pill-canvas-plane"
+                             position="0 0 0"
+                             width="0.92"
+                             height="0.165"
+                             material="shader: flat; transparent: true; opacity: 0.98; depthTest: false; depthWrite: false">
+                    </a-plane>
+                </a-entity>
+            </a-camera>
+            
+            <!-- Controle Esquerdo Meta Quest 3 -->
+            <a-entity id="left-hand" oculus-touch-controls="hand: left">
+                <a-sphere radius="0.018" material="color: #38bdf8; opacity: 0.8; transparent: true; shader: flat"></a-sphere>
+            </a-entity>
+            
+            <!-- Controle Direito Meta Quest 3 -->
+            <a-entity id="right-hand" oculus-touch-controls="hand: right">
+                <a-sphere radius="0.018" material="color: #38bdf8; opacity: 0.8; transparent: true; shader: flat"></a-sphere>
+            </a-entity>
+        </a-entity>
+
+        <!-- Iluminação Hospitalar Acolhedora -->
+        <a-sky color="#f4f6f8"></a-sky>
+        <a-entity light="type: hemisphere; color: #ffffff; groundColor: #e2e8f0; intensity: 1.15"></a-entity>
+        <a-entity light="type: directional; color: #fffcf5; intensity: 1.35" position="3.5 7.5 2.5"></a-entity>
+        <a-entity light="type: point; color: #f0f9ff; intensity: 1.0; distance: 8.5" position="0 3.45 -1.15"></a-entity>
+        <a-entity light="type: point; color: #fef3c7; intensity: 0.55; distance: 9" position="-4.2 2.9 -4.5"></a-entity>
+        <a-entity light="type: point; color: #fef3c7; intensity: 0.55; distance: 9" position="4.2 2.9 -4.5"></a-entity>
+
+        <!-- Piso Clínico Claro -->
+        <a-box position="0 -0.05 0" width="14" height="0.1" depth="14" material="color: #f8fafc; metalness: 0.12; roughness: 0.12"></a-box>
+        <a-box position="0 0.001 -1.15" width="3.8" height="0.004" depth="2.8" material="color: #eef2f6; metalness: 0.12; roughness: 0.2"></a-box>
+        <a-plane position="0 0.004 -2.55" rotation="-90 0 0" width="3.84" height="0.025" material="color: #cbd5e1; metalness: 0.6; roughness: 0.25"></a-plane>
+        <a-plane position="0 0.004 0.25" rotation="-90 0 0" width="3.84" height="0.025" material="color: #cbd5e1; metalness: 0.6; roughness: 0.25"></a-plane>
+        <a-plane position="-1.91 0.004 -1.15" rotation="-90 0 0" width="0.025" height="2.8" material="color: #cbd5e1; metalness: 0.6; roughness: 0.25"></a-plane>
+        <a-plane position="1.91 0.004 -1.15" rotation="-90 0 0" width="0.025" height="2.8" material="color: #cbd5e1; metalness: 0.6; roughness: 0.25"></a-plane>
+
+        <!-- Forro / Teto com Claraboias -->
+        <a-plane position="0 4.05 0" rotation="90 0 0" width="14" height="14" material="color: #eef3f7; roughness: 0.85"></a-plane>
+
+        <a-entity position="0 3.97 -1.15">
+            <a-box width="3.6" height="0.05" depth="1.6" material="color: #e2e8f0; roughness: 0.3"></a-box>
+            <a-box position="0 -0.018 0" width="3.36" height="0.025" depth="1.36" material="color: #94a3b8; metalness: 0.55; roughness: 0.25"></a-box>
+            <a-plane position="0 -0.034 0" rotation="90 0 0" width="3.26" height="1.26" material="color: #ffffff; emissive: #f0f9ff; emissiveIntensity: 1.45; shader: flat"></a-plane>
+        </a-entity>
+
+        <a-entity position="0 3.97 2.85">
+            <a-box width="2.9" height="0.05" depth="1.05" material="color: #e2e8f0; roughness: 0.3"></a-box>
+            <a-box position="0 -0.018 0" width="2.66" height="0.025" depth="0.84" material="color: #94a3b8; metalness: 0.55; roughness: 0.25"></a-box>
+            <a-plane position="0 -0.034 0" rotation="90 0 0" width="2.58" height="0.76" material="color: #ffffff; emissive: #f8fafc; emissiveIntensity: 1.25; shader: flat"></a-plane>
+        </a-entity>
+
+        <!-- Paredes Claras -->
+        <a-box position="0 2 -6.1" width="14" height="4.1" depth="0.2" material="color: #f8fafc; roughness: 0.32"></a-box>
+        <a-box position="-6.1 2 0" width="0.2" height="4.1" depth="14" material="color: #f8fafc; roughness: 0.32"></a-box>
+        <a-box position="6.1 2 0" width="0.2" height="4.1" depth="14" material="color: #f8fafc; roughness: 0.32"></a-box>
+        <a-box position="0 2 6.1" width="14" height="4.1" depth="0.2" material="color: #f1f5f9; roughness: 0.36"></a-box>
+
+        <!-- Sancas Arquitetônicas -->
+        <a-box position="0 3.86 -5.96" width="11.6" height="0.16" depth="0.08" material="color: #e2e8f0; roughness: 0.35"></a-box>
+        <a-plane position="0 3.77 -5.94" width="11.5" height="0.025" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+        <a-box position="-5.96 3.86 0" width="0.08" height="0.16" depth="11.6" material="color: #e2e8f0; roughness: 0.35"></a-box>
+        <a-plane position="-5.94 3.77 0" rotation="0 90 0" width="11.5" height="0.025" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+        <a-box position="5.96 3.86 0" width="0.08" height="0.16" depth="11.6" material="color: #e2e8f0; roughness: 0.35"></a-box>
+        <a-plane position="5.94 3.77 0" rotation="0 -90 0" width="11.5" height="0.025" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+        <a-box position="0 3.86 5.96" width="11.6" height="0.16" depth="0.08" material="color: #e2e8f0; roughness: 0.35"></a-box>
+        <a-plane position="0 3.77 5.94" rotation="0 180 0" width="11.5" height="0.025" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+
+        <!-- Painéis Amadeirados Ripados -->
+        <a-entity position="-4.35 2.38 -5.98">
+            <a-box width="2.1" height="2.4" depth="0.025" material="color: #d6be9c; roughness: 0.48"></a-box>
+            <a-box position="-0.70 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="-0.35 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0.35 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0.70 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-plane position="0 0 0.022" width="0.03" height="1.75" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.45; shader: flat"></a-plane>
+        </a-entity>
+
+        <a-entity position="4.35 2.38 -5.98">
+            <a-box width="2.1" height="2.4" depth="0.025" material="color: #d6be9c; roughness: 0.48"></a-box>
+            <a-box position="-0.70 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="-0.35 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0.35 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-box position="0.70 0 0.015" width="0.02" height="2.36" depth="0.01" material="color: #b89b72; roughness: 0.5"></a-box>
+            <a-plane position="0 0 0.022" width="0.03" height="1.75" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.45; shader: flat"></a-plane>
+        </a-entity>
+
+        <a-entity position="-5.98 2.38 -3.45">
+            <a-box width="0.025" height="2.35" depth="3.6" material="color: #d6be9c; roughness: 0.48"></a-box>
+            <a-box position="0.014 0 0" width="0.015" height="2.14" depth="3.38" material="color: #f8fafc; roughness: 0.3"></a-box>
+            <a-plane position="0.024 0 0" rotation="0 90 0" width="2.8" height="0.028" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+        </a-entity>
+        <a-entity position="5.98 2.38 -3.45">
+            <a-box width="0.025" height="2.35" depth="3.6" material="color: #d6be9c; roughness: 0.48"></a-box>
+            <a-box position="-0.014 0 0" width="0.015" height="2.14" depth="3.38" material="color: #f8fafc; roughness: 0.3"></a-box>
+            <a-plane position="-0.024 0 0" rotation="0 -90 0" width="2.8" height="0.028" material="color: #fffbeb; emissive: #fde68a; emissiveIntensity: 1.3; shader: flat"></a-plane>
+        </a-entity>
+
+        <!-- Pilares e Rodapés -->
+        <a-box position="-5.9 2 -5.9" width="0.30" height="4.1" depth="0.30" material="color: #cbd5e1; metalness: 0.22; roughness: 0.35"></a-box>
+        <a-box position="5.9 2 -5.9" width="0.30" height="4.1" depth="0.30" material="color: #cbd5e1; metalness: 0.22; roughness: 0.35"></a-box>
+        <a-box position="-5.9 2 5.9" width="0.30" height="4.1" depth="0.30" material="color: #cbd5e1; metalness: 0.22; roughness: 0.35"></a-box>
+        <a-box position="5.9 2 5.9" width="0.30" height="4.1" depth="0.30" material="color: #cbd5e1; metalness: 0.22; roughness: 0.35"></a-box>
+
+        <a-box position="0 0.06 -5.98" width="14" height="0.12" depth="0.04" material="color: #94a3b8; metalness: 0.55; roughness: 0.26"></a-box>
+        <a-box position="-5.98 0.06 0" width="0.04" height="0.12" depth="14" material="color: #94a3b8; metalness: 0.55; roughness: 0.26"></a-box>
+        <a-box position="5.98 0.06 0" width="0.04" height="0.12" depth="14" material="color: #94a3b8; metalness: 0.55; roughness: 0.26"></a-box>
+
+        <!-- TVs / Monitores Médicos -->
+        <a-entity position="-1.55 2.40 -5.95">
+            <a-plane position="0 0 -0.042" width="2.36" height="1.44" material="color: #38bdf8; opacity: 0.18; transparent: true; shader: flat"></a-plane>
+            <a-box position="0 0 -0.022" width="0.72" height="0.42" depth="0.035" material="color: #1e293b; metalness: 0.6; roughness: 0.3"></a-box>
+            <a-box width="2.20" height="1.30" depth="0.042" material="color: #0f172a; metalness: 0.55; roughness: 0.22"></a-box>
+            <a-box position="0 0 0.014" width="2.13" height="1.23" depth="0.022" material="color: #1e293b; roughness: 0.2"></a-box>
+            <a-plane id="tv-screen-lungs" position="0 0 0.028" width="2.08" height="1.18" material="shader: flat; color: #ffffff"></a-plane>
+        </a-entity>
+
+        <a-entity position="1.55 2.40 -5.95">
+            <a-plane position="0 0 -0.042" width="2.36" height="1.44" material="color: #38bdf8; opacity: 0.18; transparent: true; shader: flat"></a-plane>
+            <a-box position="0 0 -0.022" width="0.72" height="0.42" depth="0.035" material="color: #1e293b; metalness: 0.6; roughness: 0.3"></a-box>
+            <a-box width="2.20" height="1.30" depth="0.042" material="color: #0f172a; metalness: 0.55; roughness: 0.22"></a-box>
+            <a-box position="0 0 0.014" width="2.13" height="1.23" depth="0.022" material="color: #1e293b; roughness: 0.2"></a-box>
+            <a-plane id="tv-screen-body" position="0 0 0.028" width="2.08" height="1.18" material="shader: flat; color: #ffffff"></a-plane>
+        </a-entity>
+
+        <!-- Móveis e Decorações -->
+        <a-entity gltf-model="#asset-ar-condicionado" position="2.5 3.48 -5.9" rotation="0 0 0" scale="0.003 0.003 0.003"></a-entity>
+        <a-entity gltf-model="#asset-ar-condicionado" position="-2.5 3.48 -5.9" rotation="0 0 0" scale="0.003 0.003 0.003"></a-entity>
+
+        <a-entity gltf-model="#asset-bancada" position="-5.25 0 -5" rotation="0 90 0" scale="1.5 1.2 1"></a-entity>
+        <a-entity gltf-model="#asset-bancada2" position="-5.25 0 -2.50" rotation="0 90 0" scale="1.5 1.2 1"></a-entity>
+        <a-entity gltf-model="#asset-bancada2" position="-3 0 -5.15" rotation="0 0 0" scale="1.5 1.2 1"></a-entity>
+        <a-entity gltf-model="#asset-bancada2" position="-0.35 0 -5.15" rotation="0 0 0" scale="1.5 1.2 1"></a-entity>
+        <a-entity gltf-model="#asset-bancada2" position="2.35 0 -5.15" rotation="0 0 0" scale="1.5 1.2 1"></a-entity>
+        <a-entity gltf-model="#asset-bancada" position="5 0 -5.35" rotation="0 180 0" scale="2 1.2 1.25"></a-entity>
+        
+        <a-entity gltf-model="#asset-porta" position="-1.50 0 6" rotation="0 180 0" scale="3 3 3"></a-entity>
+        <a-entity gltf-model="#asset-lupa" position="1 1.25 -5.25" rotation="0 270 90" scale="1 1 1"></a-entity>
+        <a-entity gltf-model="#asset-piso" position="1 0 1" rotation="0 90 0" scale="3.5 0.25 2.5"></a-entity>
+        <a-entity gltf-model="#asset-janela" position="6 1.2 1.25" rotation="0 90 0" scale="3.25 1.75 1.50"></a-entity>
+        <a-entity gltf-model="#asset-janela" position="-6 1.2 1.25" rotation="0 270 0" scale="3.25 1.75 1.50"></a-entity>
+
+        <a-entity gltf-model="#asset-persiana" position="-5.80 2.25 1.25" rotation="0 270 0" scale="2 1.1 3"></a-entity>
+        <a-entity gltf-model="#asset-persiana" position="5.80 2.25 1.25" rotation="0 270 0" scale="2 1.1 3"></a-entity>
+        <a-entity gltf-model="#asset-plantas" position="5.2 1 5.3" rotation="0 270 0" scale="0.8 0.8 0.8"></a-entity>
+        <a-entity gltf-model="#asset-plantas" position="-5.2 1 5.3" rotation="0 90 0" scale="0.8 0.8 0.8"></a-entity>
+        <a-entity gltf-model="#asset-esqueleto" position="3.8 1.75 -2.25" rotation="0 300 0" scale="0.04 0.04 0.04"></a-entity>
+        <a-entity gltf-model="#asset-armario" position="2.5 0 5.5" rotation="0 90 0" scale="1.5 1.5 1.5"></a-entity>
+        <a-entity gltf-model="#asset-armario" position="-3.5 0 5.5" rotation="0 90 0" scale="1.5 1.5 1.5"></a-entity>
+        <a-entity gltf-model="#asset-bequer" position="-5.35 1.4 -3" rotation="0 90 0" scale="1 1 1"></a-entity>
+        <a-entity gltf-model="#asset-decoracao1" position="-2 1.55 -5" rotation="0 0 0" scale="0.1 0.1 0.1"></a-entity>
+        <a-entity gltf-model="#asset-dna" position="-5.6 1.45 -1.2" rotation="0 90 0" scale="0.2 0.2 0.2"></a-entity>
+        <a-entity gltf-model="#asset-doutor" position="0 0 -2.35" rotation="0 0 0" scale="0.15 0.15 0.15"></a-entity>
+        <a-entity gltf-model="#asset-prancheta" position="1.5 1.90 5.95" rotation="0 90 0" scale="1.50 1.50 1.50"></a-entity>
+
+        <!-- Equipamentos nas Bancadas -->
+        <a-entity position="0.15 1.20 -5.18" rotation="0 -10 0">
+            <a-box position="0 0.01 0" width="0.24" height="0.02" depth="0.18" material="color: #94a3b8; metalness: 0.6; roughness: 0.25"></a-box>
+            <a-box position="0 0.16 -0.04" width="0.04" height="0.30" depth="0.03" material="color: #64748b; metalness: 0.6; roughness: 0.25"></a-box>
+            <a-box position="0 0.32 0" width="0.68" height="0.40" depth="0.025" material="color: #0f172a; roughness: 0.25"></a-box>
+            <a-plane position="0 0.32 0.014" width="0.64" height="0.36" material="color: #0c4a6e; emissive: #0284c7; emissiveIntensity: 0.7; shader: flat"></a-plane>
+            <a-plane position="0 0.34 0.016" width="0.54" height="0.012" material="color: #38bdf8; emissive: #38bdf8; emissiveIntensity: 1.4; shader: flat"></a-plane>
+            <a-plane position="-0.12 0.26 0.016" width="0.28" height="0.012" material="color: #34d399; emissive: #34d399; emissiveIntensity: 1.4; shader: flat"></a-plane>
+            <a-box position="-0.06 0.01 0.22" width="0.38" height="0.014" depth="0.13" material="color: #e2e8f0; roughness: 0.35"></a-box>
+            <a-box position="0.22 0.012 0.22" width="0.06" height="0.02" depth="0.10" material="color: #cbd5e1; roughness: 0.35"></a-box>
+            <a-box position="-0.48 0.015 0.08" width="0.24" height="0.022" depth="0.30" material="color: #38bdf8; roughness: 0.45"></a-box>
+            <a-box position="-0.47 0.036 0.08" rotation="0 6 0" width="0.24" height="0.020" depth="0.30" material="color: #f8fafc; roughness: 0.4"></a-box>
+        </a-entity>
+
+        <a-entity position="-0.38 1.20 -5.06">
+            <a-box position="0 0.035 0" width="0.22" height="0.07" depth="0.22" material="color: #ffffff; roughness: 0.25"></a-box>
+            <a-cylinder position="0 0.075 0" radius="0.08" height="0.01" material="color: #64748b; metalness: 0.7"></a-cylinder>
+            <a-cylinder position="0 0.145 0" radius="0.055" height="0.13" material="color: #38bdf8; opacity: 0.72; transparent: true; roughness: 0.12"></a-cylinder>
+            <a-cylinder position="-0.06 0.035 0.112" rotation="90 0 0" radius="0.012" height="0.015" material="color: #0284c7"></a-cylinder>
+            <a-cylinder position="0.06 0.035 0.112" rotation="90 0 0" radius="0.012" height="0.015" material="color: #34d399"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-0.95 1.20 -5.18">
+            <a-box position="0 0.14 0" width="0.46" height="0.28" depth="0.36" material="color: #ffffff; roughness: 0.25"></a-box>
+            <a-cylinder position="-0.08 0.29 0" radius="0.13" height="0.05" material="color: #38bdf8; opacity: 0.55; transparent: true; roughness: 0.15"></a-cylinder>
+            <a-plane position="0.13 0.18 0.182" width="0.15" height="0.10" material="color: #0f172a; emissive: #0ea5e9; emissiveIntensity: 0.65; shader: flat"></a-plane>
+            <a-box position="0.13 0.08 0.182" width="0.14" height="0.03" depth="0.01" material="color: #34d399; emissive: #10b981; emissiveIntensity: 0.8"></a-box>
+        </a-entity>
+
+        <a-entity position="-3.25 1.20 -5.12">
+            <a-box position="0 0.015 0" width="0.34" height="0.02" depth="0.12" material="color: #cbd5e1; metalness: 0.4; roughness: 0.3"></a-box>
+            <a-box position="0 0.09 0" width="0.34" height="0.01" depth="0.12" material="color: #e2e8f0; opacity: 0.85; transparent: true"></a-box>
+            <a-cylinder position="-0.12 0.08 0" radius="0.014" height="0.14" material="color: #38bdf8; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="-0.06 0.08 0" radius="0.014" height="0.14" material="color: #34d399; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.00 0.08 0" radius="0.014" height="0.14" material="color: #fb7185; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.06 0.08 0" radius="0.014" height="0.14" material="color: #fbbf24; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.12 0.08 0" radius="0.014" height="0.14" material="color: #38bdf8; opacity: 0.85; transparent: true"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-2.65 1.20 -5.22">
+            <a-cylinder position="0 0.11 0" radius="0.065" height="0.22" material="color: #bae6fd; opacity: 0.75; transparent: true; roughness: 0.15"></a-cylinder>
+            <a-cylinder position="0 0.23 0" radius="0.035" height="0.04" material="color: #0284c7; roughness: 0.3"></a-cylinder>
+            <a-cylinder position="0.18 0.09 0.04" radius="0.055" height="0.18" material="color: #fed7aa; opacity: 0.8; transparent: true; roughness: 0.2"></a-cylinder>
+            <a-cylinder position="0.18 0.19 0.04" radius="0.03" height="0.035" material="color: #ea580c; roughness: 0.3"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="1.95 1.20 -5.15" rotation="0 -25 0">
+            <a-box position="0 0.02 0" width="0.22" height="0.04" depth="0.26" material="color: #f8fafc; roughness: 0.25"></a-box>
+            <a-box position="0 0.18 -0.07" width="0.06" height="0.30" depth="0.08" material="color: #e2e8f0; roughness: 0.3"></a-box>
+            <a-box position="0 0.15 0.02" width="0.14" height="0.015" depth="0.14" material="color: #1e293b; metalness: 0.5"></a-box>
+            <a-cylinder position="0 0.23 0.02" radius="0.025" height="0.08" material="color: #94a3b8; metalness: 0.7"></a-cylinder>
+            <a-box position="0 0.33 -0.02" width="0.10" height="0.08" depth="0.14" material="color: #f8fafc; roughness: 0.25"></a-box>
+            <a-cylinder position="-0.025 0.39 0.04" rotation="35 0 0" radius="0.014" height="0.09" material="color: #0f172a"></a-cylinder>
+            <a-cylinder position="0.025 0.39 0.04" rotation="35 0 0" radius="0.014" height="0.09" material="color: #0f172a"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="2.55 1.20 -5.16">
+            <a-cylinder position="0 0.01 0" radius="0.08" height="0.02" material="color: #94a3b8; metalness: 0.6"></a-cylinder>
+            <a-cylinder position="0 0.18 0" radius="0.012" height="0.34" material="color: #cbd5e1; metalness: 0.7"></a-cylinder>
+            <a-box position="0 0.33 0" width="0.18" height="0.015" depth="0.06" material="color: #64748b"></a-box>
+            <a-cylinder position="-0.05 0.24 0.02" radius="0.01" height="0.22" material="color: #0284c7"></a-cylinder>
+            <a-cylinder position="0.00 0.24 0.02" radius="0.01" height="0.22" material="color: #0ea5e9"></a-cylinder>
+            <a-cylinder position="0.05 0.24 0.02" radius="0.01" height="0.22" material="color: #10b981"></a-cylinder>
+            <a-box position="0.20 0.045 0.02" width="0.14" height="0.09" depth="0.10" material="color: #bae6fd; opacity: 0.8; transparent: true"></a-box>
+        </a-entity>
+
+        <a-entity position="3.20 1.20 -5.12">
+            <a-box position="0 0.045 0" width="0.24" height="0.09" depth="0.13" material="color: #38bdf8; roughness: 0.4"></a-box>
+            <a-plane position="0 0.091 0" rotation="-90 0 0" width="0.14" height="0.05" material="color: #f8fafc"></a-plane>
+            <a-box position="0.30 0.055 0" width="0.22" height="0.11" depth="0.13" material="color: #34d399; roughness: 0.4"></a-box>
+            <a-cylinder position="0.54 0.09 0.02" radius="0.045" height="0.18" material="color: #e0f2fe; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.54 0.20 0.02" radius="0.012" height="0.04" material="color: #ffffff"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-5.25 1.20 -4.15" rotation="0 90 0">
+            <a-box position="0 0.16 0" width="0.48" height="0.32" depth="0.32" material="color: #f8fafc; roughness: 0.25"></a-box>
+            <a-plane position="0 0.18 0.162" width="0.36" height="0.20" material="color: #082f49; emissive: #0ea5e9; emissiveIntensity: 0.75; shader: flat"></a-plane>
+            <a-box position="0.42 0.015 0.04" width="0.28" height="0.02" depth="0.10" material="color: #cbd5e1; metalness: 0.4"></a-box>
+            <a-cylinder position="0.34 0.075 0.04" radius="0.013" height="0.13" material="color: #38bdf8; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.40 0.075 0.04" radius="0.013" height="0.13" material="color: #34d399; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.46 0.075 0.04" radius="0.013" height="0.13" material="color: #fb7185; opacity: 0.85; transparent: true"></a-cylinder>
+            <a-cylinder position="0.52 0.075 0.04" radius="0.013" height="0.13" material="color: #38bdf8; opacity: 0.85; transparent: true"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-5.25 1.20 -2.15" rotation="0 90 0">
+            <a-box position="0 0.035 0" width="0.26" height="0.07" depth="0.30" material="color: #ffffff; roughness: 0.25"></a-box>
+            <a-plane position="0 0.035 0.152" width="0.14" height="0.035" material="color: #064e3b; emissive: #10b981; emissiveIntensity: 0.8; shader: flat"></a-plane>
+            <a-box position="0 0.16 -0.02" width="0.22" height="0.18" depth="0.22" material="color: #e0f2fe; opacity: 0.35; transparent: true; roughness: 0.1"></a-box>
+            <a-cylinder position="0 0.08 -0.02" radius="0.055" height="0.01" material="color: #94a3b8; metalness: 0.8"></a-cylinder>
+        </a-entity>
+
+        <!-- Negatoscópio e Carrinho -->
+        <a-entity position="-0.15 2.05 5.96" rotation="0 180 0">
+            <a-box width="1.35" height="0.88" depth="0.05" material="color: #cbd5e1; metalness: 0.5; roughness: 0.25"></a-box>
+            <a-plane position="0 0 0.028" width="1.26" height="0.79" material="color: #e0f2fe; emissive: #bae6fd; emissiveIntensity: 0.95; shader: flat"></a-plane>
+            <a-plane position="-0.31 0 0.032" width="0.54" height="0.68" material="color: #0f172a; opacity: 0.88; transparent: true; shader: flat"></a-plane>
+            <a-ellipse position="-0.38 0.02 0.035" radius-x="0.09" radius-y="0.21" material="color: #38bdf8; opacity: 0.55; transparent: true; shader: flat"></a-ellipse>
+            <a-ellipse position="-0.24 0.02 0.035" radius-x="0.09" radius-y="0.21" material="color: #38bdf8; opacity: 0.55; transparent: true; shader: flat"></a-ellipse>
+            <a-plane position="0.31 0 0.032" width="0.54" height="0.68" material="color: #0f172a; opacity: 0.88; transparent: true; shader: flat"></a-plane>
+            <a-ellipse position="0.24 0.02 0.035" radius-x="0.08" radius-y="0.19" material="color: #94a3b8; opacity: 0.45; transparent: true; shader: flat"></a-ellipse>
+            <a-ellipse position="0.38 0.02 0.035" radius-x="0.08" radius-y="0.19" material="color: #fb923c; opacity: 0.45; transparent: true; shader: flat"></a-ellipse>
+        </a-entity>
+
+        <a-entity position="0.95 0 5.15" rotation="0 165 0">
+            <a-cylinder position="-0.32 0.04 -0.22" radius="0.04" height="0.03" rotation="0 0 90" material="color: #334155"></a-cylinder>
+            <a-cylinder position="0.32 0.04 -0.22" radius="0.04" height="0.03" rotation="0 0 90" material="color: #334155"></a-cylinder>
+            <a-cylinder position="-0.32 0.04 0.22" radius="0.04" height="0.03" rotation="0 0 90" material="color: #334155"></a-cylinder>
+            <a-cylinder position="0.32 0.04 0.22" radius="0.04" height="0.03" rotation="0 0 90" material="color: #334155"></a-cylinder>
+            <a-box position="0 0.48 0" width="0.76" height="0.80" depth="0.52" material="color: #ffffff; roughness: 0.25"></a-box>
+            <a-box position="0 0.68 0.265" width="0.68" height="0.16" depth="0.015" material="color: #e2e8f0; roughness: 0.3"></a-box>
+            <a-box position="0 0.48 0.265" width="0.68" height="0.16" depth="0.015" material="color: #e2e8f0; roughness: 0.3"></a-box>
+            <a-box position="0 0.28 0.265" width="0.68" height="0.16" depth="0.015" material="color: #38bdf8; roughness: 0.3"></a-box>
+            <a-box position="0 0.89 0" width="0.80" height="0.03" depth="0.56" material="color: #cbd5e1; metalness: 0.6; roughness: 0.25"></a-box>
+            <a-box position="-0.14 1.06 -0.04" width="0.36" height="0.30" depth="0.18" material="color: #f8fafc; roughness: 0.25"></a-box>
+            <a-plane position="-0.14 1.07 0.052" width="0.30" height="0.22" material="color: #0f172a; emissive: #0284c7; emissiveIntensity: 0.7; shader: flat"></a-plane>
+            <a-box position="0.20 0.92 0.05" width="0.26" height="0.03" depth="0.20" material="color: #94a3b8; metalness: 0.7"></a-box>
+            <a-cylinder position="0.16 0.99 0.05" radius="0.03" height="0.12" material="color: #38bdf8; opacity: 0.8; transparent: true"></a-cylinder>
+            <a-cylinder position="0.24 0.98 0.05" radius="0.025" height="0.10" material="color: #34d399; opacity: 0.8; transparent: true"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-2.45 0 5.55" rotation="0 180 0">
+            <a-cylinder position="0 0.02 0" radius="0.18" height="0.04" material="color: #94a3b8; metalness: 0.6; roughness: 0.25"></a-cylinder>
+            <a-box position="0 0.62 0" width="0.08" height="1.20" depth="0.06" material="color: #e2e8f0; metalness: 0.4; roughness: 0.3"></a-box>
+            <a-box position="0 1.15 0.06" width="0.16" height="0.28" depth="0.11" material="color: #ffffff; roughness: 0.2"></a-box>
+            <a-plane position="0 1.18 0.117" width="0.10" height="0.12" material="color: #0ea5e9; emissive: #38bdf8; emissiveIntensity: 0.5; shader: flat"></a-plane>
+        </a-entity>
+
+        <a-entity position="-4.55 0 4.65" rotation="0 135 0">
+            <a-box position="0 0.03 0" width="0.34" height="0.04" depth="0.34" material="color: #64748b; metalness: 0.6"></a-box>
+            <a-cylinder position="0 0.68 0" radius="0.11" height="1.22" material="color: #10b981; metalness: 0.35; roughness: 0.25"></a-cylinder>
+            <a-sphere position="0 1.29 0" radius="0.11" material="color: #f8fafc; metalness: 0.3; roughness: 0.25"></a-sphere>
+            <a-cylinder position="0 1.44 0" radius="0.025" height="0.14" material="color: #94a3b8; metalness: 0.8"></a-cylinder>
+            <a-cylinder position="0.06 1.46 0" rotation="0 0 90" radius="0.035" height="0.02" material="color: #ffffff"></a-cylinder>
+            <a-cylinder position="0.09 1.35 0.04" radius="0.025" height="0.10" material="color: #bae6fd; opacity: 0.8; transparent: true"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="4.45 0 3.75" rotation="0 -120 0">
+            <a-cylinder position="0 0.03 0" radius="0.32" height="0.05" material="color: #94a3b8; metalness: 0.6"></a-cylinder>
+            <a-cylinder position="0 0.22 0" radius="0.06" height="0.38" material="color: #cbd5e1; metalness: 0.7"></a-cylinder>
+            <a-box position="0 0.44 0.05" width="0.62" height="0.10" depth="0.56" material="color: #e0f2fe; roughness: 0.35"></a-box>
+            <a-box position="0 0.82 -0.22" rotation="-14 0 0" width="0.60" height="0.72" depth="0.10" material="color: #e0f2fe; roughness: 0.35"></a-box>
+            <a-box position="-0.34 0.62 0.04" width="0.08" height="0.06" depth="0.46" material="color: #bae6fd; roughness: 0.35"></a-box>
+            <a-box position="0.34 0.62 0.04" width="0.08" height="0.06" depth="0.46" material="color: #bae6fd; roughness: 0.35"></a-box>
+            <a-cylinder position="-0.55 0.02 -0.15" radius="0.20" height="0.03" material="color: #94a3b8; metalness: 0.6"></a-cylinder>
+            <a-cylinder position="-0.55 0.95 -0.15" radius="0.015" height="1.86" material="color: #cbd5e1; metalness: 0.8"></a-cylinder>
+            <a-box position="-0.55 1.85 -0.15" width="0.28" height="0.015" depth="0.015" material="color: #94a3b8; metalness: 0.8"></a-box>
+            <a-cylinder position="-0.66 1.72 -0.15" radius="0.035" height="0.18" material="color: #bae6fd; opacity: 0.82; transparent: true"></a-cylinder>
+        </a-entity>
+
+        <a-entity position="-4.65 0 -1.25" rotation="0 90 0">
+            <a-cylinder position="0 0.24 0" radius="0.15" height="0.48" material="color: #ffffff; roughness: 0.25"></a-cylinder>
+            <a-cylinder position="0 0.49 0" radius="0.155" height="0.03" material="color: #0284c7; roughness: 0.3"></a-cylinder>
+        </a-entity>
+        <a-entity position="3.65 0 5.45" rotation="0 180 0">
+            <a-cylinder position="0 0.24 0" radius="0.15" height="0.48" material="color: #ffffff; roughness: 0.25"></a-cylinder>
+            <a-cylinder position="0 0.49 0" radius="0.155" height="0.03" material="color: #e2e8f0; roughness: 0.3"></a-cylinder>
+        </a-entity>
+
+        <!-- Mesa Central e Anéis de Varredura -->
+        <a-entity id="island" position="0 0 -1.15">
+            <a-entity gltf-model="#movel-mesa" position="0 0 0" rotation="0 90 0" scale="0.11 0.11 0.17"></a-entity>
+            <a-ring position="0 0.006 0" rotation="-90 0 0" radius-inner="1.18" radius-outer="1.22" material="color: #0ea5e9; emissive: #38bdf8; emissiveIntensity: 0.45; shader: flat"></a-ring>
+            <a-ring position="0 0.005 0" rotation="-90 0 0" radius-inner="1.26" radius-outer="1.275" material="color: #cbd5e1; shader: flat"></a-ring>
+
+            <a-torus id="ring-left" position="-0.75 0.84 0" radius="0.22" radius-tubular="0.008" rotation="90 0 0" material="color: #a5f3fc; emissive: #22d3ee; emissiveIntensity: 0.35"></a-torus>
+            <a-torus id="ring-right" position="0.75 0.84 0" radius="0.22" radius-tubular="0.008" rotation="90 0 0" material="color: #a5f3fc; emissive: #22d3ee; emissiveIntensity: 0.35"></a-torus>
+            <a-torus id="ring-center" scan-zone position="0 0.84 0" radius="0.20" radius-tubular="0.01" rotation="90 0 0" material="color: #67e8f9; emissive: #22d3ee; emissiveIntensity: 0.5"></a-torus>
+        </a-entity>
+
+        <!-- Amostras Interativas -->
+        <a-entity id="pulmao-model" class="interactable" pc-mouse-grabber gltf-model="#asset-pulmao" position="-0.761 0.86 -1.156" rotation="0 35 0" scale="0.80 0.80 0.80" lab-grabbable="item: pulmao; floorY: 0.83">
+            <a-box class="interactable grab-hitbox" position="0 0.22 0" width="0.75" height="0.80" depth="0.65" material="opacity: 0.001; transparent: true; depthWrite: false"></a-box>
+        </a-entity>
+
+        <a-entity id="vape-pod" class="interactable" pc-mouse-grabber gltf-model="#asset-vape" position="0 0.93 -1.156" rotation="0 -40 0" scale="0.11 0.11 0.11" lab-grabbable="item: vape; floorY: 0.83">
+            <a-box class="interactable grab-hitbox" position="0 1.4 0" width="3.5" height="4.5" depth="3.5" material="opacity: 0.001; transparent: true; depthWrite: false"></a-box>
+        </a-entity>
+
+        <a-entity id="pulmao-danificado" class="interactable" pc-mouse-grabber gltf-model="#asset-pulmao-danificado" position="0.679 0.81 -1.018" rotation="0 -25 0" scale="4.0 4.0 4.0" lab-grabbable="item: danificado; floorY: 0.83">
+            <a-box class="interactable grab-hitbox" position="0 0.06 0" width="0.18" height="0.22" depth="0.16" material="opacity: 0.001; transparent: true; depthWrite: false"></a-box>
+        </a-entity>
+
+    </a-scene>
+</body>
+</html>
